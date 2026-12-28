@@ -27,10 +27,7 @@ PORT=3000
 - [ ] `npm install --production` (install only production dependencies)
 
 ### 5. Clean Up Development Files
-- [ ] Remove or secure seed scripts:
-  - `server/seed-data.js`
-  - `server/seed-finances.js`
-  - `server/seed-historical-sales.js`
+- [ ] Don't run `npm run seed`: it adds demo data
 - [ ] Remove development `.env` files (use AWS secrets/parameter store)
 - [ ] Ensure `.gitignore` excludes sensitive files
 

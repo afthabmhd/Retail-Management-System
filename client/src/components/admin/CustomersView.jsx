@@ -1,112 +1,100 @@
 import React, { useEffect, useState } from 'react'
 import DataTable from '../shared/DataTable'
 import Modal from '../shared/Modal'
-import { getCustomers, createCustomer } from '../../utils/api'
-import { useAuth } from '../../auth'
-import { deleteCustomer } from '../../utils/api'
+import ConfirmModal from '../shared/ConfirmModal'
+import PageHeader from '../shared/PageHeader'
+import Field from '../shared/Field'
+import Person from '../shared/Person'
+import { createCustomer, deleteCustomer, getCustomers } from '../../utils/api'
 import { useToast } from '../../ToastContext'
+import { money, number } from '../../utils/format'
 
 export default function CustomersView(){
   const [customers, setCustomers] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [showAddModal, setShowAddModal] = useState(false)
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [email, setEmail] = useState('')
-  const auth = useAuth()
+  const [deleting, setDeleting] = useState(null)
   const toast = useToast()
 
-  useEffect(()=>{
-    async function load(){
-      setLoading(true)
-      try{
-        const res = await getCustomers(auth.token)
-        if (res) setCustomers(res)
-      }catch(e){
-        console.error('Failed to load customers', e)
-      }finally{ setLoading(false) }
-    }
-    load()
-  },[])
+  useEffect(() => {
+    getCustomers()
+      .then(setCustomers, () => toast.showError('Failed to load customers'))
+      .finally(() => setLoading(false))
+  }, [])
 
   async function addCustomer(e){
     e.preventDefault()
+    const { name, phone, email } = Object.fromEntries(new FormData(e.target))
     try{
-      const res = await createCustomer(auth.token, { name, phone, email })
-      if (res && res.custId) {
-        setCustomers(prev=>[{ custId: res.custId, name, phone, email, loyaltyPoints:0 }, ...prev])
-        setName(''); setPhone(''); setEmail('')
-        setShowAddModal(false)
-        toast.showSuccess('Customer created')
-      }
-    }catch(e){
-      toast.showError('Failed to create customer: ' + (e.message || e))
+      const { custId } = await createCustomer({ name, phone, email })
+      setCustomers(prev => [{ custId, name, phone, email, loyaltyPoints: 0 }, ...prev])
+      setShowAddModal(false)
+      toast.showSuccess('Customer created')
+    }catch(err){
+      toast.showError('Failed to create customer: ' + err.message)
     }
   }
 
   async function handleDelete(id){
-    if (!confirm('Delete customer ' + id + '?')) return
     try{
-      await deleteCustomer(auth.token, id)
+      await deleteCustomer(id)
       setCustomers(prev => prev.filter(c => c.custId !== id))
       toast.showSuccess('Customer deleted')
     }catch(e){
-      toast.showError('Failed to delete customer: ' + (e.message || e))
+      toast.showError('Failed to delete customer: ' + e.message)
     }
   }
 
   const columns = [
-    { key: 'custId', label: 'ID' },
-    { key: 'name', label: 'Name' },
-    { key: 'phone', label: 'Phone' },
-    { key: 'email', label: 'Email' },
-    { key: 'loyaltyPoints', label: 'Points' },
+    { key: 'custId', label: 'ID', render: v => `#${v}` },
+    { key: 'name', label: 'Name', className: 'strong', render: v => <Person name={v} /> },
+    { key: 'phone', label: 'Phone', className: 'nowrap', render: v => v || '–' },
+    { key: 'email', label: 'Email', render: v => v || '–' },
+    { key: 'loyaltyPoints', label: 'Points', className: 'num strong', render: number },
+    { key: '__value', label: 'Points value', className: 'num', render: (v, row) => money(row.loyaltyPoints * 0.1) },
+    { key: '__actions', label: '', render: (v, row) => (
+      <div className="row-actions">
+        <button type="button" className="btn btn-remove btn-icon btn-sm" onClick={() => setDeleting(row)} title="Delete" aria-label={`Delete ${row.name}`}>
+          <i className="bx bx-trash" aria-hidden="true"></i>
+        </button>
+      </div>
+    ) },
   ]
 
   return (
-    <div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
-        <h2>Customers</h2>
-        <button 
-          onClick={() => setShowAddModal(true)}
-          style={{display:'flex',alignItems:'center',gap:8,background:'#10b981'}}
-        >
-          <i className='bx bx-plus'></i>
-          Add Customer
+    <>
+      <PageHeader title="Customers" description="Loyalty members earn 1 point per SAR 1 spent. 10 points are worth SAR 1.">
+        <button type="button" className="btn" onClick={() => setShowAddModal(true)}>
+          <i className="bx bx-plus" aria-hidden="true"></i>
+          Add customer
         </button>
-      </div>
+      </PageHeader>
 
-      <DataTable columns={[...columns, { key: '__actions', label: 'Actions', render: (v,row) => (<button onClick={()=>handleDelete(row.custId)}>Delete</button>) }]} data={customers} loading={loading} maxHeight="600px" />
+      <section className="panel">
+        <DataTable columns={columns} data={customers} loading={loading} emptyMessage="No loyalty customers yet" maxHeight="max(420px, calc(100vh - 190px))" />
+      </section>
 
-      {/* Add Customer Modal */}
       {showAddModal && (
-        <Modal title="Add New Customer" onClose={() => setShowAddModal(false)}>
+        <Modal title="Add customer" onClose={() => setShowAddModal(false)} size="sm">
           <form onSubmit={addCustomer}>
-            <div style={{display:'flex',flexDirection:'column',gap:16,marginBottom:16}}>
-              <div>
-                <label style={{display:'block',marginBottom:6,fontWeight:600,color:'var(--text-primary)'}}>Name *</label>
-                <input placeholder="Name" value={name} onChange={e=>setName(e.target.value)} required style={{width:'100%'}} />
-              </div>
-              <div>
-                <label style={{display:'block',marginBottom:6,fontWeight:600,color:'var(--text-primary)'}}>Phone</label>
-                <input placeholder="Phone" value={phone} onChange={e=>setPhone(e.target.value)} style={{width:'100%'}} />
-              </div>
-              <div>
-                <label style={{display:'block',marginBottom:6,fontWeight:600,color:'var(--text-primary)'}}>Email</label>
-                <input placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} style={{width:'100%'}} />
-              </div>
+            <div className="stack" style={{ gap: 16 }}>
+              <Field label="Name"><input name="name" required /></Field>
+              <Field label="Phone (optional)"><input name="phone" type="tel" /></Field>
+              <Field label="Email (optional)"><input name="email" type="email" /></Field>
             </div>
-            <div style={{display:'flex',gap:12,justifyContent:'flex-end'}}>
-              <button type="button" onClick={() => setShowAddModal(false)} style={{background:'var(--text-muted)'}}>
-                Cancel
-              </button>
-              <button type="submit" style={{background:'var(--success)'}}>
-                Add Customer
-              </button>
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
+              <button type="submit" className="btn">Add customer</button>
             </div>
           </form>
         </Modal>
       )}
-    </div>
+
+      {deleting && (
+        <ConfirmModal title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)} onConfirm={() => handleDelete(deleting.custId)}>
+          Their {number(deleting.loyaltyPoints)} loyalty points will be lost. This can’t be undone.
+        </ConfirmModal>
+      )}
+    </>
   )
 }

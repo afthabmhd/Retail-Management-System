@@ -1,43 +1,56 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import EmptyState from './EmptyState'
+import { useListMotion } from '../../utils/motion'
 
-export default function DataTable({ columns = [], data = [], loading = false, emptyMessage = 'No data found', maxHeight = '500px', scrollable = true }){
-  if (loading) return (
-    <div className="card" style={{padding:16, display:'flex',alignItems:'center',justifyContent:'center'}}>
-      <div>Loading...</div>
+const STEP = 100
+const keyOf = row => row.Id ?? row.id ?? row.custId ?? row.purchaseId ?? `${row.SKU}|${row.Location}`
+
+// columns: { key, label, render?, className? }. className applies to the header and its cells.
+export default function DataTable({ columns = [], data = [], loading = false, emptyMessage = 'No data found', maxHeight = '600px' }){
+  // only when a single row is added or removed, so searching and sorting stay instant
+  const bodyRef = useListMotion({ changes: (before, after) => Math.abs(before - after) === 1 })
+
+  // Long tables are drawn a part at a time, as the end comes near
+  const [limit, setLimit] = useState(STEP)
+  const endRef = useRef(null)
+  const more = data.length > limit
+  useEffect(() => {
+    if (!more) return
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setLimit(n => n + STEP) }, { rootMargin: '600px' })
+    watch.observe(endRef.current)
+    return () => watch.disconnect()
+  }, [more, limit])
+
+  if (loading && data.length === 0) return (
+    <div className="skeleton" role="status" aria-label="Loading">
+      {[0, 1, 2, 3, 4].map(i => <span key={i}></span>)}
     </div>
   )
-  // Ensure data is always an array
-  const safeData = Array.isArray(data) ? data : []
-  if (safeData.length === 0) return <div className="card">{emptyMessage}</div>
-
-  const containerStyle = scrollable ? {
-    maxHeight: maxHeight,
-    overflowY: 'auto',
-    overflowX: 'auto',
-  } : {
-    overflowX: 'auto'
-  }
+  if (data.length === 0) return typeof emptyMessage === 'string' ? <EmptyState title={emptyMessage} /> : emptyMessage
 
   return (
-    <div className="card" style={containerStyle}>
-      <table style={{width:'100%',borderCollapse:'collapse'}}>
+    <div className="table-scroll" style={{ maxHeight }} tabIndex={0}>
+      <table>
         <thead>
           <tr>
             {columns.map(col => (
-              <th key={col.key}>{col.label}</th>
+              <th key={col.key} scope="col" className={col.className}>
+                {col.label || <span className="sr-only">Actions</span>}
+              </th>
             ))}
           </tr>
         </thead>
-        <tbody>
-          {safeData.map((row, idx) => (
-            <tr key={idx}>
+        <tbody ref={bodyRef}>
+          {(more ? data.slice(0, limit) : data).map(row => (
+            <tr key={keyOf(row)}>
               {columns.map(col => (
-                <td key={col.key}>{col.render ? col.render(row[col.key], row) : row[col.key]}</td>
+                <td key={col.key} className={col.className}>{col.render ? col.render(row[col.key], row) : row[col.key]}</td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
+      {more && <div ref={endRef}></div>}
     </div>
   )
 }

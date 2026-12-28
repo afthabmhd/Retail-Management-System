@@ -1,125 +1,98 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from './auth'
 import { login as apiLogin } from './utils/api'
 import { useToast } from './ToastContext'
+import Field from './components/shared/Field'
+import { expand, shake } from './utils/motion'
+import Logo from './components/shared/Logo'
+import { APP_NAME } from './config'
+
+const ICONS = ['bx-cart', 'bx-package', 'bx-bar-chart-square', 'bx-wallet', 'bx-receipt', 'bx-group', 'bx-credit-card', 'bx-store']
 
 export default function Login(){
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [companyName, setCompanyName] = useState('Retail System')
+  const buttonRef = useRef(null)
   const navigate = useNavigate()
   const auth = useAuth()
   const toast = useToast()
 
-  // Fetch company name for title
-  useEffect(() => {
-    async function fetchCompanyName() {
-      try {
-        const res = await fetch('/api/company-name')
-        const data = await res.json()
-        if (data.success && data.companyName) {
-          setCompanyName(data.companyName)
-          document.title = `Login - ${data.companyName}`
-        }
-      } catch (err) {
-        // Ignore error, use default
-        document.title = 'Login - Retail System'
-      }
-    }
-    fetchCompanyName()
-  }, [])
+  useEffect(() => { document.title = `Sign in - ${APP_NAME}` }, [])
 
   async function submit(e){
     e.preventDefault()
     setLoading(true)
     try{
-      const res = await apiLogin(username, password)
-      if (res && res.token) {
-        auth.login(res.token, res.user)
-        toast.showSuccess('Welcome back!')
-        if (res.user && res.user.role === 'Admin') navigate('/admin')
-        else navigate('/sales')
-      } else {
-        toast.showError('Invalid response from server')
-      }
+      const { token, user } = await apiLogin(username, password)
+      expand(buttonRef.current, () => {
+        auth.login(token, user)
+        navigate(user.role === 'Admin' ? '/admin/sales' : '/sales')
+      }, () => document.querySelector('.shell'))
+      toast.showSuccess('Welcome back!')
     }catch(err){
-      toast.showError(err.message || 'Login failed')
+      toast.showError(err.message)
+      shake(buttonRef.current)
     }finally{ setLoading(false) }
   }
 
   return (
-    <div className="login-container">
-      <div className="login-card">
-        <div style={{textAlign:'center',marginBottom:40}}>
-          <i className='bx bx-store' style={{fontSize:64,color:'var(--primary)',marginBottom:16}}></i>
-          <h1 style={{
-            margin:0,
-            fontSize:32,
-            color:'var(--text-primary)',
-            fontWeight:'700'
-          }}>
-            {companyName}
-          </h1>
-          <p style={{color:'var(--text-secondary)',margin:'8px 0 0 0',fontSize:15}}>Sign in to your account</p>
+    <div className="login">
+      <div className="login-brand">
+        <div>
+          <Logo />
+          <h1>{APP_NAME}</h1>
+          <p>Sales, stock and finances for the shop floor and the back office.</p>
         </div>
+        <div className="rack" aria-hidden="true">
+          {ICONS.map((icon, i) => <span key={icon} style={{ '--i': i }}><i className={`bx ${icon}`}></i></span>)}
+        </div>
+      </div>
 
+      <div className="login-form">
         <form onSubmit={submit}>
-          <div style={{marginBottom:20}}>
-            <label style={{display:'block',marginBottom:8,fontWeight:600,color:'var(--text-primary)',fontSize:14}}>
-              Username
-            </label>
-            <input 
-              value={username} 
-              onChange={e=>setUsername(e.target.value)} 
-              style={{width:'100%',fontSize:15}}
-              placeholder="Enter your username"
+          <h2>Sign in</h2>
+          {auth.expired && (
+            <div className="notice notice-warning" role="status">
+              <i className="bx bx-time-five" aria-hidden="true"></i>
+              <span>Your session ended. Sign in again to carry on.</span>
+            </div>
+          )}
+          <Field label="Username">
+            <input
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoFocus
               required
             />
+          </Field>
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <div className="password">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                className="btn btn-icon btn-ghost"
+                onClick={() => setShowPassword(v => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <i className={`bx ${showPassword ? 'bx-hide' : 'bx-show'}`} aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
-
-          <div style={{marginBottom:28}}>
-            <label style={{display:'block',marginBottom:8,fontWeight:600,color:'var(--text-primary)',fontSize:14}}>
-              Password
-            </label>
-            <input 
-              type="password" 
-              value={password} 
-              onChange={e=>setPassword(e.target.value)} 
-              style={{width:'100%',fontSize:15}}
-              placeholder="Enter your password"
-              required
-            />
-          </div>
-
-          <button 
-            type="submit" 
-            disabled={loading}
-            style={{
-              width:'100%',
-              padding:'12px',
-              fontSize:15,
-              fontWeight:600,
-              background:loading ? '#94a3b8' : 'var(--primary)',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              display:'flex',
-              alignItems:'center',
-              justifyContent:'center',
-              gap:8
-            }}
-          >
-            {loading ? (
-              <>
-                <i className='bx bx-loader-alt bx-spin'></i>
-                Signing in...
-              </>
-            ) : (
-              <>
-                <i className='bx bx-log-in'></i>
-                Sign In
-              </>
-            )}
+          <button ref={buttonRef} type="submit" className="btn btn-lg btn-block" disabled={loading}>
+            {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
       </div>

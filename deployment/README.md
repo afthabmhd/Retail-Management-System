@@ -2,7 +2,7 @@
 
 This folder contains scripts and templates to bootstrap this project on an AWS VM (Ubuntu 22.04 LTS recommended).
 
-Files added:
+Files:
 - `aws-deploy.sh` — main bootstrap script. Run from root via `sudo ./deployment/aws-deploy.sh [--seed]`.
 - `.env.example` — example environment variables. Copy to project root as `.env` before running if you want custom values.
 - `sales-dashboard.service` — systemd unit template (alternative to PM2).
@@ -43,8 +43,3 @@ Next steps (optional):
 - Add TLS with certbot: `apt install certbot python3-certbot-nginx` then `certbot --nginx`.
 - Hook CI/CD to build and deploy automatically.
 - Configure a managed database if you outgrow SQLite (Postgres/MySQL).
-
-If you want I can:
-- Add an ecosystem file for PM2 (`deployment/ecosystem.config.js`) so environment variables are loaded cleanly.
-- Add an automated Certbot step to the script (requires domain/dns).
-- Convert the script to support Amazon Linux / RHEL more robustly.

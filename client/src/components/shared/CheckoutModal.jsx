@@ -1,370 +1,161 @@
-import React, { useState, useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
+import Modal from './Modal'
 import { getCustomers } from '../../utils/api'
+import { money, number } from '../../utils/format'
+import { useToast } from '../../ToastContext'
 
-export default function CheckoutModal({ cart, onClose, onConfirm, token }) {
+const POINT_VALUE = 0.1 // 10 points are worth 1, the same as on the server
+const METHODS = [
+  { name: 'Cash', icon: 'bx-money' },
+  { name: 'Card', icon: 'bx-credit-card' },
+  { name: 'UPI', icon: 'bx-transfer' },
+  { name: 'Mobile Wallet', icon: 'bx-mobile' },
+]
+
+export default function CheckoutModal({ cart, onClose, onConfirm }){
   const [paymentMethod, setPaymentMethod] = useState('Cash')
-  const [customerName, setCustomerName] = useState('')
-  const [customerId, setCustomerId] = useState(null)
-  const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false)
-  const [pointsToUse, setPointsToUse] = useState(0)
   const [customers, setCustomers] = useState([])
-  const [customerInfo, setCustomerInfo] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false)
-  const [filteredCustomers, setFilteredCustomers] = useState([])
+  const [name, setName] = useState('')
+  const [customer, setCustomer] = useState(null)
+  const [points, setPoints] = useState(null) // null when points aren't being used
+  const [saving, setSaving] = useState(false)
+  const toast = useToast()
 
   useEffect(() => {
-    loadCustomers()
+    getCustomers().then(setCustomers, () => toast.showError('Failed to load loyalty customers'))
   }, [])
 
-  async function loadCustomers() {
-    try {
-      const res = await getCustomers(token)
-      if (res) setCustomers(res)
-    } catch (e) {
-      console.error('Failed to load customers', e)
+  const typed = name.trim().toLowerCase()
+  const matches = typed && !customer ? customers.filter(c => c.name.toLowerCase().includes(typed)) : []
+
+  function choose(next, text){
+    setCustomer(next)
+    setName(text)
+    setPoints(null)
+  }
+
+  function changeName(text){
+    const exact = customers.find(c => c.name.toLowerCase() === text.trim().toLowerCase())
+    choose(exact || null, text)
+  }
+
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const maxPoints = customer ? Math.min(customer.loyaltyPoints, Math.floor(subtotal / POINT_VALUE)) : 0
+  const used = Math.min(points || 0, maxPoints)
+  const discount = used * POINT_VALUE
+  const total = subtotal - discount
+  const earned = Math.floor(total)
+
+  async function complete(){
+    setSaving(true)
+    try{
+      await onConfirm({ paymentMethod, customerId: customer?.custId, pointsApplied: used, total })
+    }catch(e){
+      setSaving(false) // the page has already shown the error; stay open so the sale can be retried
     }
   }
 
-  function handleCustomerNameChange(name) {
-    setCustomerName(name)
-    
-    if (!name || !name.trim()) {
-      setCustomerInfo(null)
-      setCustomerId(null)
-      setUseLoyaltyPoints(false)
-      setPointsToUse(0)
-      setFilteredCustomers([])
-      setShowCustomerDropdown(false)
-      return
-    }
-    
-    // Filter customers by name (case-insensitive partial match)
-    const searchTerm = name.toLowerCase().trim()
-    
-    const matches = customers.filter(c => {
-      if (!c) return false
-      // API returns lowercase field names: name, phone, email, etc.
-      const customerName = c.name || c.Name || ''
-      return customerName.toLowerCase().includes(searchTerm)
-    })
-    
-    setFilteredCustomers(matches)
-    setShowCustomerDropdown(matches.length > 0 && !customerInfo)
-    
-    // Check for exact match
-    const exactMatch = customers.find(c => {
-      if (!c) return false
-      const customerName = c.name || c.Name || ''
-      return customerName.toLowerCase() === searchTerm
-    })
-    
-    if (exactMatch) {
-      setCustomerInfo(exactMatch)
-      setCustomerId(exactMatch.custId || exactMatch.CustId)
-      setShowCustomerDropdown(false)
-    } else {
-      setCustomerInfo(null)
-      setCustomerId(null)
-      setUseLoyaltyPoints(false)
-      setPointsToUse(0)
-    }
-  }
-
-  function selectCustomer(customer) {
-    setCustomerName(customer.name || customer.Name)
-    setCustomerInfo(customer)
-    setCustomerId(customer.custId || customer.CustId)
-    setShowCustomerDropdown(false)
-    setFilteredCustomers([])
-  }
-
-  function handleUseLoyaltyToggle(checked) {
-    setUseLoyaltyPoints(checked)
-    if (!checked) {
-      setPointsToUse(0)
-    } else if (customerInfo) {
-      // Auto-set to use all available points (up to max)
-      setPointsToUse(maxPoints)
-    }
-  }
-
-  const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0)
-  const pointsDiscount = useLoyaltyPoints ? pointsToUse * 0.1 : 0 // 1 point = $0.10
-  const total = subtotal - pointsDiscount
-  const maxPoints = customerInfo ? Math.min(customerInfo.loyaltyPoints || customerInfo.Points || 0, Math.floor(subtotal * 10)) : 0
-
-  async function handleCheckout() {
-    if (total <= 0) {
-      alert('Invalid total amount')
-      return
-    }
-
-    setLoading(true)
-    await onConfirm({
-      paymentMethod,
-      customerId,
-      customerName: customerName || 'Walk-in Customer',
-      pointsApplied: useLoyaltyPoints ? pointsToUse : 0,
-      discount: pointsDiscount,
-      total
-    })
-    setLoading(false)
-  }
+  const footer = (
+    <>
+      <button type="button" className="btn btn-secondary btn-lg" onClick={onClose}>Cancel</button>
+      <button type="button" className="btn btn-lg" style={{ flex: 1 }} onClick={complete} disabled={saving}>
+        {saving ? 'Processing…' : `Complete sale, ${money(total)}`}
+      </button>
+    </>
+  )
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-          <h2 style={{ margin: 0, color: 'var(--text-primary)' }}>Checkout</h2>
-          <button onClick={onClose} style={{ background: 'var(--danger)' }}>
-            <i className='bx bx-x'></i>
-          </button>
-        </div>
+    <Modal title="Checkout" onClose={onClose} footer={footer}>
+      <div className="checkout">
+        <ul className="receipt">
+          {cart.map(item => (
+            <li key={item.SKU}>
+              <span>{item.ItemName} <span className="muted">× {item.quantity}</span></span>
+              <span className="num">{money(item.price * item.quantity)}</span>
+            </li>
+          ))}
+        </ul>
 
-        {/* Cart Summary */}
-        <div style={{ marginBottom: 24 }}>
-          <h3 style={{ fontSize: 16, marginBottom: 12, color: 'var(--text-primary)' }}>Cart Items</h3>
-          <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8, padding: 12, background: 'var(--hover-bg)' }}>
-            {cart.map(item => (
-              <div key={item.SKU} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.ItemName}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    SKU: {item.SKU} × {item.quantity}
-                  </div>
-                </div>
-                <div style={{ fontWeight: 600, color: 'var(--primary)' }}>
-                  ${(item.price * item.quantity).toFixed(2)}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Customer Details */}
-        <div style={{ marginBottom: 24 }}>
-          <h3 style={{ fontSize: 16, marginBottom: 12, color: 'var(--text-primary)' }}>Customer Details</h3>
-          <div style={{ position: 'relative' }}>
+        <section>
+          <h3><label htmlFor="checkout-customer">Loyalty customer</label></h3>
+          <div className="combo">
             <input
+              id="checkout-customer"
               type="text"
-              placeholder="Customer Name (optional for walk-in)"
-              value={customerName}
-              onChange={e => handleCustomerNameChange(e.target.value)}
-              onFocus={() => {
-                if (filteredCustomers.length > 0) setShowCustomerDropdown(true)
-              }}
-              style={{ width: '100%', marginBottom: 0 }}
+              autoComplete="off"
+              placeholder="Search by name, or leave blank for a walk-in"
+              value={name}
+              onChange={e => changeName(e.target.value)}
             />
-            
-            {/* Customer Dropdown */}
-            {showCustomerDropdown && filteredCustomers.length > 0 && (
-              <div style={{
-                position: 'absolute',
-                top: '100%',
-                left: 0,
-                right: 0,
-                background: 'var(--card-bg)',
-                border: '2px solid var(--border)',
-                borderTop: 'none',
-                borderRadius: '0 0 8px 8px',
-                maxHeight: 200,
-                overflowY: 'auto',
-                zIndex: 1000,
-                boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-              }}>
-                {filteredCustomers.map(customer => (
-                  <div
-                    key={customer.custId || customer.CustId}
-                    onClick={() => selectCustomer(customer)}
-                    style={{
-                      padding: '12px 16px',
-                      cursor: 'pointer',
-                      borderBottom: '1px solid var(--border)',
-                      transition: 'background 0.2s'
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'var(--hover-bg)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'var(--card-bg)'}
-                  >
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
-                      {customer.name || customer.Name}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {(customer.phone || customer.Phone) && <span>{customer.phone || customer.Phone}</span>}
-                      {(customer.phone || customer.Phone) && (customer.email || customer.Email) && <span> • </span>}
-                      {(customer.email || customer.Email) && <span>{customer.email || customer.Email}</span>}
-                      <span style={{ marginLeft: 8, color: 'var(--success)', fontWeight: 600 }}>
-                        {customer.loyaltyPoints || customer.Points || 0} points
-                      </span>
-                    </div>
-                  </div>
+            {matches.length > 0 && (
+              <div className="combo-list">
+                {matches.map(match => (
+                  <button type="button" className="combo-item" key={match.custId} onClick={() => choose(match, match.name)}>
+                    <span>
+                      {match.name}
+                      <small>{[match.phone, match.email].filter(Boolean).join(', ')}</small>
+                    </span>
+                    <span className="pill pill-primary">{number(match.loyaltyPoints)} points</span>
+                  </button>
                 ))}
               </div>
             )}
           </div>
 
-          {customerInfo && (
-            <div style={{ padding: 16, background: 'var(--stat-success-bg)', border: '2px solid var(--success)', borderRadius: 8, marginBottom: 12, marginTop: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--stat-success-text)', fontSize: 16 }}>
-                    ✓ Loyalty Customer Found
-                  </div>
-                  <div style={{ fontSize: 14, color: 'var(--stat-success-text)', marginTop: 4 }}>
-                    {customerInfo.name || customerInfo.Name}
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 12, color: 'var(--stat-success-text)' }}>Available Points</div>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--stat-success-text)' }}>
-                    {customerInfo.loyaltyPoints || customerInfo.Points || 0}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--stat-success-text)', marginTop: 2 }}>
-                    = ﷼{((customerInfo.loyaltyPoints || customerInfo.Points || 0) * 0.1).toFixed(2)} value
-                  </div>
-                </div>
+          {customer && (
+            <div className="loyalty">
+              <div className="sum">
+                <span>{number(customer.loyaltyPoints)} points available</span>
+                <span className="strong">worth {money(customer.loyaltyPoints * POINT_VALUE)}</span>
               </div>
-
-              {/* Loyalty Program Info */}
-              <div style={{ 
-                padding: 10, 
-                background: 'var(--card-bg)', 
-                borderRadius: 6, 
-                marginBottom: 12,
-                fontSize: 12,
-                color: 'var(--text-secondary)'
-              }}>
-                <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text-primary)' }}>💎 Loyalty Program:</div>
-                <div>• Earn: 1 point per ﷼1 spent</div>
-                <div>• Redeem: 10 points = ﷼1 discount</div>
-                <div style={{ marginTop: 4, color: 'var(--success)', fontWeight: 600 }}>
-                  This purchase will earn {Math.floor(total)} points!
-                </div>
-              </div>
-
-              {/* Use Loyalty Points Checkbox */}
-              <label style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: 10, 
-                padding: 12,
-                background: 'var(--card-bg)',
-                borderRadius: 8,
-                cursor: 'pointer',
-                border: useLoyaltyPoints ? '2px solid var(--success)' : '2px solid var(--border)',
-                transition: 'all 0.2s'
-              }}>
-                <input
-                  type="checkbox"
-                  checked={useLoyaltyPoints}
-                  onChange={e => handleUseLoyaltyToggle(e.target.checked)}
-                  style={{ width: 20, height: 20, cursor: 'pointer' }}
-                />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)' }}>Use Loyalty Points</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Redeem up to {maxPoints} points (﷼{(maxPoints * 0.1).toFixed(2)} discount)
-                  </div>
-                </div>
-              </label>
-
-              {useLoyaltyPoints && (
-                <div style={{ marginTop: 12, padding: 12, background: 'var(--card-bg)', borderRadius: 8 }}>
-                  <label style={{ fontSize: 14, display: 'block', marginBottom: 6, fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Points to Use:
-                  </label>
-                  <input
-                    type="range"
-                    min="0"
-                    max={maxPoints}
-                    value={pointsToUse}
-                    onChange={e => setPointsToUse(parseInt(e.target.value))}
-                    style={{ width: '100%', marginBottom: 8 }}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <input
-                      type="number"
-                      min="0"
-                      max={maxPoints}
-                      value={pointsToUse}
-                      onChange={e => setPointsToUse(Math.min(maxPoints, Math.max(0, parseInt(e.target.value) || 0)))}
-                      style={{ width: 100, textAlign: 'center' }}
-                    />
-                    <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--success)' }}>
-                      Discount: ﷼{pointsDiscount.toFixed(2)}
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>
-                    After purchase: {(customerInfo.loyaltyPoints || customerInfo.Points || 0) - pointsToUse + Math.floor(total)} points (used {pointsToUse}, earned {Math.floor(total)})
-                  </div>
+              {maxPoints > 0 && (
+                <label className="check">
+                  <input type="checkbox" checked={points !== null} onChange={e => setPoints(e.target.checked ? maxPoints : null)} />
+                  Use points on this sale
+                </label>
+              )}
+              {points !== null && (
+                <div className="points">
+                  <input type="range" aria-label="Points to use" min="0" max={maxPoints} value={used} onChange={e => setPoints(Number(e.target.value))} />
+                  <input type="number" aria-label="Points to use" min="0" max={maxPoints} value={used} onChange={e => setPoints(Math.max(0, parseInt(e.target.value, 10) || 0))} />
                 </div>
               )}
+              <span className="muted">
+                Earns {number(earned)} points. Balance after this sale: {number(customer.loyaltyPoints - used + earned)}.
+              </span>
             </div>
           )}
 
-          {customerName && !customerInfo && (
-            <div style={{ padding: 12, background: 'var(--stat-warning-bg)', border: '1px solid var(--warning)', borderRadius: 8, marginBottom: 12, marginTop: 12 }}>
-              <div style={{ fontSize: 14, color: 'var(--stat-warning-text)' }}>
-                ⚠ New customer - will be added to loyalty program
-              </div>
+          {typed && !customer && matches.length === 0 && (
+            <div className="notice notice-warning" style={{ marginTop: 12 }}>
+              <i className="bx bx-info-circle" aria-hidden="true"></i>
+              <span>No loyalty customer with that name. This will be recorded as a walk-in sale.</span>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Payment Method */}
-        <div style={{ marginBottom: 24 }}>
-          <h3 style={{ fontSize: 16, marginBottom: 12, color: 'var(--text-primary)' }}>Payment Method</h3>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {['Cash', 'Card', 'UPI', 'Mobile Wallet'].map(method => (
-              <button
-                key={method}
-                onClick={() => setPaymentMethod(method)}
-                style={{
-                  flex: 1,
-                  background: paymentMethod === method ? 'var(--primary)' : 'var(--hover-bg)',
-                  color: paymentMethod === method ? '#fff' : 'var(--text-primary)',
-                  border: paymentMethod === method ? 'none' : '1px solid var(--border)'
-                }}
-              >
-                {method}
+        <section>
+          <h3 id="pay-label">Payment method</h3>
+          <div className="pay" role="group" aria-labelledby="pay-label">
+            {METHODS.map(method => (
+              <button type="button" key={method.name} className="pay-option" aria-pressed={paymentMethod === method.name} onClick={() => setPaymentMethod(method.name)}>
+                <i className={`bx ${method.icon}`} aria-hidden="true"></i>
+                {method.name}
               </button>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Total Summary */}
-        <div style={{ marginBottom: 24, padding: 16, background: 'var(--hover-bg)', borderRadius: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, color: 'var(--text-primary)' }}>
-            <span>Subtotal:</span>
-            <span style={{ fontWeight: 600 }}>﷼{subtotal.toFixed(2)}</span>
-          </div>
-          {pointsDiscount > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', color: 'var(--success)' }}>
-              <span>Loyalty Discount:</span>
-              <span style={{ fontWeight: 600 }}>-﷼{pointsDiscount.toFixed(2)}</span>
-            </div>
+        <section>
+          {discount > 0 && (
+            <>
+              <div className="sum"><span>Subtotal</span><span>{money(subtotal)}</span></div>
+              <div className="sum"><span>Loyalty discount</span><span>{money(-discount)}</span></div>
+            </>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 0', borderTop: '2px solid var(--border)' }}>
-            <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>Total:</span>
-            <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--primary)' }}>﷼{total.toFixed(2)}</span>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div style={{ display: 'flex', gap: 12 }}>
-          <button onClick={onClose} style={{ flex: 1, background: 'var(--text-muted)' }}>
-            Cancel
-          </button>
-          <button 
-            onClick={handleCheckout} 
-            disabled={loading}
-            style={{ flex: 1, background: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-          >
-            <i className='bx bx-check-circle'></i>
-            {loading ? 'Processing...' : `Complete Sale - ﷼${total.toFixed(2)}`}
-          </button>
-        </div>
+          <div className="sum"><span className="strong">Total</span><span className="sum-total">{money(total)}</span></div>
+        </section>
       </div>
-    </div>
+    </Modal>
   )
 }

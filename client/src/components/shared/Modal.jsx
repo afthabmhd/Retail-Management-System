@@ -1,58 +1,59 @@
-import React from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { openDialog } from '../../utils/motion'
 
-export default function Modal({ title = '', children, onClose }){
-  return (
-    <div style={{
-      position:'fixed',
-      inset:0,
-      background:'rgba(0,0,0,0.5)',
-      display:'flex',
-      alignItems:'center',
-      justifyContent:'center',
-      zIndex:9999,
-      backdropFilter:'blur(4px)'
-    }}>
-      <div style={{
-        background:'var(--card-bg)',
-        borderRadius:12,
-        width:'90%',
-        maxWidth:600,
-        maxHeight:'90vh',
-        overflow:'auto',
-        boxShadow:'0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)'
-      }}>
-        <div style={{
-          position:'sticky',
-          top:0,
-          background:'var(--card-bg)',
-          borderBottom:'1px solid var(--border)',
-          padding:'16px 24px',
-          display:'flex',
-          justifyContent:'space-between',
-          alignItems:'center',
-          zIndex:1
-        }}>
-          <h3 style={{margin:0, fontSize:18, fontWeight:600, color:'var(--text-primary)'}}>{title}</h3>
-          <button 
-            onClick={onClose}
-            style={{
-              background:'var(--hover-bg)',
-              border:'none',
-              borderRadius:6,
-              padding:'8px 16px',
-              cursor:'pointer',
-              fontSize:14,
-              fontWeight:500,
-              color:'var(--text-primary)'
-            }}
-          >
-            Close
+const FOCUSABLE = 'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]'
+
+export default function Modal({ title = '', children, footer, onClose, size }){
+  const ref = useRef(null)
+  const overlayRef = useRef(null)
+  const titleId = useId()
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
+  // Grows out of the button that was clicked, and back into it on the way out
+  useLayoutEffect(() => openDialog(overlayRef.current), [])
+
+  useEffect(() => {
+    const previous = document.activeElement
+    const node = ref.current
+    if (!node.contains(document.activeElement)) {
+      const first = node.querySelector('.modal-body input, .modal-body select')
+      ;(first || node).focus({ preventScroll: true })
+    }
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function onKey(e){
+      if (e.key === 'Escape') { closeRef.current(); return }
+      if (e.key !== 'Tab') return
+      const items = [...node.querySelectorAll(FOCUSABLE)]
+      if (items.length === 0) return
+      const first = items[0], last = items[items.length - 1]
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === node)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = overflow
+      if (previous && previous.focus) previous.focus({ preventScroll: true })
+    }
+  }, [])
+
+  return createPortal(
+    <div ref={overlayRef} className="modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div ref={ref} className={`modal ${size === 'sm' ? 'modal-sm' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        <div className="modal-head">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
+            <i className="bx bx-x" aria-hidden="true"></i>
           </button>
         </div>
-        <div style={{padding:'24px'}}>
-          {children}
-        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

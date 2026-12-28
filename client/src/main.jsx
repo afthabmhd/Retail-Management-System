@@ -2,18 +2,15 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
-import './styles.css'
-
-// Initialize theme from localStorage or system preference
-try{
-  const saved = localStorage.getItem('theme')
-  const prefersDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-  const theme = saved || (prefersDark ? 'dark' : 'light')
-  if (theme === 'dark') document.body.classList.add('dark')
-  else document.body.classList.remove('dark')
-}catch(e){/* ignore if localStorage not available */}
 import { AuthProvider } from './auth'
 import { ToastProvider } from './ToastContext'
+import './styles.css'
+
+// Before the first render, so the page never flashes in the wrong theme
+let theme = null
+try { theme = localStorage.getItem('theme') } catch (e) { /* storage unavailable */ }
+const dark = theme ? theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+document.body.classList.toggle('dark', dark)
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

@@ -38,4 +38,3 @@ else
 fi
 
 echo "✅ Deployment complete!"
-echo "🌐 Your app should be live at: https://newelegance.duckdns.org"

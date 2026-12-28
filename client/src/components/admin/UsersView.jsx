@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import DataTable from '../shared/DataTable'
 import Modal from '../shared/Modal'
+import ConfirmModal from '../shared/ConfirmModal'
+import PageHeader from '../shared/PageHeader'
+import Field from '../shared/Field'
+import Person from '../shared/Person'
 import { getUsers, getLogs, createUser, deleteUser } from '../../utils/api'
 import { useAuth } from '../../auth'
 import { useToast } from '../../ToastContext'
+import { dateTime } from '../../utils/format'
 
 export default function UsersView(){
   const [users, setUsers] = useState([])
@@ -11,24 +16,24 @@ export default function UsersView(){
   const [loading, setLoading] = useState(false)
   const [selectedUserLogs, setSelectedUserLogs] = useState(null)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [deleting, setDeleting] = useState(null)
   const auth = useAuth()
   const toast = useToast()
 
-  useEffect(()=>{
+  useEffect(() => {
     loadData()
-  },[])
+  }, [])
 
   async function loadData(){
     setLoading(true)
     try{
       const [usersRes, logsRes] = await Promise.all([
-        getUsers(auth.token),
-        getLogs(auth.token, { limit: 500 })
+        getUsers(),
+        getLogs({ limit: 500 })
       ])
-      if (usersRes) setUsers(usersRes)
-      if (logsRes) setLogs(logsRes)
+      setUsers(usersRes)
+      setLogs(logsRes)
     }catch(err){
-      console.error('Failed to load data', err)
       toast.showError('Failed to load users')
     }finally{ setLoading(false) }
   }
@@ -39,129 +44,90 @@ export default function UsersView(){
     const name = form.name.value.trim()
     const username = form.username.value.trim()
     const password = form.password.value
-    if (!name || !username || !password) { toast.showError('name, username and password required'); return }
     try{
-      const res = await createUser(auth.token, { name, username, password, role: 'Sales' })
-      if (res && res.userId) {
-        await loadData()
-        form.reset()
-        setShowAddModal(false)
-        toast.showSuccess('User created')
-      }
+      await createUser({ name, username, password, role: 'Sales' })
+      await loadData()
+      setShowAddModal(false)
+      toast.showSuccess('User created')
     }catch(err){
-      toast.showError('Failed to create user: ' + (err.message || err))
+      toast.showError('Failed to create user: ' + err.message)
     }
   }
 
   async function handleDelete(id){
-    if (!confirm('Delete user id ' + id + '?')) return
     try{
-      await deleteUser(auth.token, id)
+      await deleteUser(id)
       setUsers(prev => prev.filter(u=>u.id !== id))
       toast.showSuccess('User deleted')
     }catch(e){
-      toast.showError('Failed to delete user: ' + (e.message || e))
+      toast.showError('Failed to delete user: ' + e.message)
     }
   }
 
-  function viewUserLogs(userName){
-    setSelectedUserLogs(userName)
-  }
-
   const userColumns = [
-    { key: 'id', label: 'ID' },
+    { key: 'name', label: 'Name', className: 'strong', render: v => <Person name={v} /> },
     { key: 'username', label: 'Username' },
-    { key: 'name', label: 'Name' },
-    { key: 'role', label: 'Role' },
-    { key: 'email', label: 'Email' },
+    { key: 'role', label: 'Role', render: v => <span className={`pill ${v === 'Admin' ? 'pill-primary' : ''}`}>{v}</span> },
+    { key: '__actions', label: '', render: (v, row) => (
+      <div className="row-actions">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedUserLogs(row.name)}>View activity</button>
+        {row.id !== auth.user?.id && (
+          <button type="button" className="btn btn-remove btn-icon btn-sm" onClick={() => setDeleting(row)} title="Delete" aria-label={`Delete ${row.name}`}>
+            <i className="bx bx-trash" aria-hidden="true"></i>
+          </button>
+        )}
+      </div>
+    ) },
   ]
 
   const logColumns = [
-    { key: 'id', label: 'Log ID' },
+    { key: 'timestamp', label: 'Time', className: 'nowrap', render: dateTime },
     { key: 'action', label: 'Action' },
-    { key: 'timestamp', label: 'Time' },
   ]
 
-  const filteredLogs = selectedUserLogs 
-    ? logs.filter(log => log.name === selectedUserLogs)
-    : []
-
   return (
-    <div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
-        <h2>Users Management</h2>
-        <button 
-          onClick={() => setShowAddModal(true)}
-          style={{display:'flex',alignItems:'center',gap:8,background:'#10b981'}}
-        >
-          <i className='bx bx-plus'></i>
-          Add User
+    <>
+      <PageHeader title="Users" description="People who can sign in to the dashboard or the point of sale.">
+        <button type="button" className="btn" onClick={() => setShowAddModal(true)}>
+          <i className="bx bx-plus" aria-hidden="true"></i>
+          Add user
         </button>
-      </div>
+      </PageHeader>
 
-      <DataTable 
-        columns={[...userColumns, { 
-          key: '__actions', 
-          label: 'Actions', 
-          render: (v,row) => (
-            <div className="button-group">
-              <button onClick={()=>viewUserLogs(row.name)} style={{background:'#3b82f6',color:'white'}}>
-                View Logs
-              </button>
-              <button onClick={()=>handleDelete(row.id)} style={{background:'#ef4444'}}>Delete</button>
-            </div>
-          ) 
-        }]} 
-        data={users} 
-        loading={loading} 
-        emptyMessage="No users found"
-        maxHeight="600px"
-      />
+      <section className="panel">
+        <DataTable columns={userColumns} data={users} loading={loading} emptyMessage="No users found" />
+      </section>
 
       {selectedUserLogs && (
-        <div style={{marginTop:24}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}>
-            <h3>Logs for User: {selectedUserLogs}</h3>
-            <button onClick={()=>setSelectedUserLogs(null)}>Close</button>
+        <Modal title={`Activity: ${selectedUserLogs}`} onClose={() => setSelectedUserLogs(null)}>
+          <div style={{ margin: '-22px -24px -24px' }}>
+            <DataTable columns={logColumns} data={logs.filter(log => log.name === selectedUserLogs)} emptyMessage={`No activity recorded for ${selectedUserLogs}`} maxHeight="60vh" />
           </div>
-          <DataTable 
-            columns={logColumns} 
-            data={filteredLogs} 
-            emptyMessage={`No logs found for ${selectedUserLogs}`}
-            maxHeight="400px"
-          />
-        </div>
+        </Modal>
       )}
 
-      {/* Add User Modal */}
       {showAddModal && (
-        <Modal title="Create New User" onClose={() => setShowAddModal(false)}>
+        <Modal title="Add user" onClose={() => setShowAddModal(false)} size="sm">
           <form onSubmit={handleCreate}>
-            <div style={{display:'flex',flexDirection:'column',gap:16,marginBottom:16}}>
-              <div>
-                <label style={{display:'block',marginBottom:6,fontWeight:600,color:'var(--text-primary)'}}>Full Name *</label>
-                <input name="name" placeholder="Full name" required style={{width:'100%'}} />
-              </div>
-              <div>
-                <label style={{display:'block',marginBottom:6,fontWeight:600,color:'var(--text-primary)'}}>Username *</label>
-                <input name="username" placeholder="Username" required style={{width:'100%'}} />
-              </div>
-              <div>
-                <label style={{display:'block',marginBottom:6,fontWeight:600,color:'var(--text-primary)'}}>Password *</label>
-                <input name="password" placeholder="Password" type="password" required style={{width:'100%'}} />
-              </div>
+            <div className="stack" style={{ gap: 16 }}>
+              <Field label="Full name"><input name="name" required /></Field>
+              <Field label="Username"><input name="username" autoComplete="off" autoCapitalize="none" required /></Field>
+              <Field label="Password"><input name="password" type="password" autoComplete="new-password" required /></Field>
+              <p className="muted">New users get the Sales role, which opens the point of sale only.</p>
             </div>
-            <div style={{display:'flex',gap:12,justifyContent:'flex-end'}}>
-              <button type="button" onClick={() => setShowAddModal(false)} style={{background:'var(--text-muted)'}}>
-                Cancel
-              </button>
-              <button type="submit" style={{background:'var(--success)'}}>
-                Create User
-              </button>
+            <div className="form-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setShowAddModal(false)}>Cancel</button>
+              <button type="submit" className="btn">Add user</button>
             </div>
           </form>
         </Modal>
       )}
-    </div>
+
+      {deleting && (
+        <ConfirmModal title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)} onConfirm={() => handleDelete(deleting.id)}>
+          {deleting.username} will no longer be able to sign in. This can’t be undone.
+        </ConfirmModal>
+      )}
+    </>
   )
 }

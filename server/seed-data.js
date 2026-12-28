@@ -1,119 +1,113 @@
-// Seed database with sample data for New Elegance Men's Wear
+// Fills an empty database with demo data: stock, customers, two months of sales and the
+// purchases behind the stock. Usage: npm run seed
 const db = require('./db');
 
-const sampleInventory = [
-  { SKU: 'SUIT-001', Category: 'Suits', ItemName: 'Classic Navy Suit', Count: 15, Location: 'Store', Price: 299.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'SUIT-002', Category: 'Suits', ItemName: 'Charcoal Grey Suit', Count: 12, Location: 'Store', Price: 349.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'SUIT-003', Category: 'Suits', ItemName: 'Black Tuxedo', Count: 8, Location: 'Store', Price: 499.99, SupplierName: 'Premium Formal' },
-  { SKU: 'SHIRT-001', Category: 'Shirts', ItemName: 'White Dress Shirt', Count: 45, Location: 'Store', Price: 49.99, SupplierName: 'Fabric Masters' },
-  { SKU: 'SHIRT-002', Category: 'Shirts', ItemName: 'Blue Oxford Shirt', Count: 38, Location: 'Store', Price: 54.99, SupplierName: 'Fabric Masters' },
-  { SKU: 'SHIRT-003', Category: 'Shirts', ItemName: 'Black Dress Shirt', Count: 30, Location: 'Store', Price: 52.99, SupplierName: 'Fabric Masters' },
-  { SKU: 'TIE-001', Category: 'Accessories', ItemName: 'Silk Tie - Navy', Count: 60, Location: 'Store', Price: 29.99, SupplierName: 'Accessory World' },
-  { SKU: 'TIE-002', Category: 'Accessories', ItemName: 'Silk Tie - Burgundy', Count: 55, Location: 'Store', Price: 29.99, SupplierName: 'Accessory World' },
-  { SKU: 'TIE-003', Category: 'Accessories', ItemName: 'Bow Tie - Black', Count: 25, Location: 'Store', Price: 24.99, SupplierName: 'Accessory World' },
-  { SKU: 'PANT-001', Category: 'Pants', ItemName: 'Grey Dress Pants', Count: 28, Location: 'Store', Price: 79.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'PANT-002', Category: 'Pants', ItemName: 'Navy Dress Pants', Count: 32, Location: 'Store', Price: 79.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'PANT-003', Category: 'Pants', ItemName: 'Black Dress Pants', Count: 35, Location: 'Store', Price: 79.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'SHOE-001', Category: 'Shoes', ItemName: 'Black Oxford Shoes', Count: 20, Location: 'Store', Price: 129.99, SupplierName: 'Footwear Plus' },
-  { SKU: 'SHOE-002', Category: 'Shoes', ItemName: 'Brown Derby Shoes', Count: 18, Location: 'Store', Price: 139.99, SupplierName: 'Footwear Plus' },
-  { SKU: 'BELT-001', Category: 'Accessories', ItemName: 'Leather Belt - Black', Count: 40, Location: 'Store', Price: 39.99, SupplierName: 'Accessory World' },
-  { SKU: 'BELT-002', Category: 'Accessories', ItemName: 'Leather Belt - Brown', Count: 38, Location: 'Store', Price: 39.99, SupplierName: 'Accessory World' },
-  { SKU: 'BLAZER-001', Category: 'Blazers', ItemName: 'Navy Blazer', Count: 14, Location: 'Store', Price: 199.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'BLAZER-002', Category: 'Blazers', ItemName: 'Grey Sport Coat', Count: 10, Location: 'Store', Price: 189.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'VEST-001', Category: 'Vests', ItemName: 'Grey Waistcoat', Count: 12, Location: 'Store', Price: 69.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'VEST-002', Category: 'Vests', ItemName: 'Black Waistcoat', Count: 15, Location: 'Store', Price: 69.99, SupplierName: 'Elite Tailors' },
-  // Warehouse items
-  { SKU: 'SUIT-004', Category: 'Suits', ItemName: 'Light Grey Suit', Count: 25, Location: 'Warehouse', Price: 329.99, SupplierName: 'Elite Tailors' },
-  { SKU: 'SHIRT-004', Category: 'Shirts', ItemName: 'Pink Dress Shirt', Count: 50, Location: 'Warehouse', Price: 49.99, SupplierName: 'Fabric Masters' },
-  { SKU: 'TIE-004', Category: 'Accessories', ItemName: 'Silk Tie - Red', Count: 80, Location: 'Warehouse', Price: 29.99, SupplierName: 'Accessory World' },
+// SKU, category, item, units, location, price, supplier
+const STOCK = [
+  ['SUIT-001', 'Suits', 'Classic Navy Suit', 15, 'Store', 299.99, 'Elite Tailors'],
+  ['SUIT-002', 'Suits', 'Charcoal Grey Suit', 12, 'Store', 349.99, 'Elite Tailors'],
+  ['SUIT-003', 'Suits', 'Black Tuxedo', 8, 'Store', 499.99, 'Premium Formal'],
+  ['SHIRT-001', 'Shirts', 'White Dress Shirt', 45, 'Store', 49.99, 'Fabric Masters'],
+  ['SHIRT-002', 'Shirts', 'Blue Oxford Shirt', 38, 'Store', 54.99, 'Fabric Masters'],
+  ['SHIRT-003', 'Shirts', 'Black Dress Shirt', 30, 'Store', 52.99, 'Fabric Masters'],
+  ['TIE-001', 'Accessories', 'Silk Tie - Navy', 60, 'Store', 29.99, 'Accessory World'],
+  ['TIE-002', 'Accessories', 'Silk Tie - Burgundy', 55, 'Store', 29.99, 'Accessory World'],
+  ['TIE-003', 'Accessories', 'Bow Tie - Black', 25, 'Store', 24.99, 'Accessory World'],
+  ['PANT-001', 'Pants', 'Grey Dress Pants', 28, 'Store', 79.99, 'Elite Tailors'],
+  ['PANT-002', 'Pants', 'Navy Dress Pants', 32, 'Store', 79.99, 'Elite Tailors'],
+  ['PANT-003', 'Pants', 'Black Dress Pants', 35, 'Store', 79.99, 'Elite Tailors'],
+  ['SHOE-001', 'Shoes', 'Black Oxford Shoes', 20, 'Store', 129.99, 'Footwear Plus'],
+  ['SHOE-002', 'Shoes', 'Brown Derby Shoes', 18, 'Store', 139.99, 'Footwear Plus'],
+  ['BELT-001', 'Accessories', 'Leather Belt - Black', 40, 'Store', 39.99, 'Accessory World'],
+  ['BELT-002', 'Accessories', 'Leather Belt - Brown', 38, 'Store', 39.99, 'Accessory World'],
+  ['BLAZER-001', 'Blazers', 'Navy Blazer', 14, 'Store', 199.99, 'Elite Tailors'],
+  ['BLAZER-002', 'Blazers', 'Grey Sport Coat', 10, 'Store', 189.99, 'Elite Tailors'],
+  ['VEST-001', 'Vests', 'Grey Waistcoat', 12, 'Store', 69.99, 'Elite Tailors'],
+  ['VEST-002', 'Vests', 'Black Waistcoat', 15, 'Store', 69.99, 'Elite Tailors'],
+  ['SUIT-004', 'Suits', 'Light Grey Suit', 25, 'Warehouse', 329.99, 'Elite Tailors'],
+  ['SHIRT-004', 'Shirts', 'Pink Dress Shirt', 50, 'Warehouse', 49.99, 'Fabric Masters'],
+  ['TIE-004', 'Accessories', 'Silk Tie - Red', 80, 'Warehouse', 29.99, 'Accessory World'],
 ];
 
-const sampleCustomers = [
-  { Name: 'John Smith', Phone: '555-0101', Email: 'john.smith@email.com', LoyaltyPoints: 250 },
-  { Name: 'Michael Johnson', Phone: '555-0102', Email: 'michael.j@email.com', LoyaltyPoints: 180 },
-  { Name: 'David Williams', Phone: '555-0103', Email: 'david.w@email.com', LoyaltyPoints: 420 },
-  { Name: 'Robert Brown', Phone: '555-0104', Email: 'robert.b@email.com', LoyaltyPoints: 95 },
-  { Name: 'James Davis', Phone: '555-0105', Email: 'james.d@email.com', LoyaltyPoints: 310 },
+// Name, phone, email, points
+const CUSTOMERS = [
+  ['John Smith', '555-0101', 'john.smith@email.com', 250],
+  ['Michael Johnson', '555-0102', 'michael.j@email.com', 180],
+  ['David Williams', '555-0103', 'david.w@email.com', 420],
+  ['Robert Brown', '555-0104', 'robert.b@email.com', 95],
+  ['James Davis', '555-0105', 'james.d@email.com', 310],
 ];
 
-async function seedDatabase() {
-  console.log('🌱 Seeding database with sample data...\n');
-  
-  const database = db.openDb();
-  
-  try {
-    // Check if already seeded
-    const existingItems = await db.allSql(database, 'SELECT COUNT(*) as count FROM Inventory');
-    if (existingItems[0].count > 0) {
-      console.log('⚠️  Database already has data. Skipping seed.');
-      console.log(`   Current inventory items: ${existingItems[0].count}`);
-      database.close();
-      return;
+const DAYS = 60;
+const PAYMENT_METHODS = ['Card', 'Cash', 'Card', 'UPI', 'Mobile Wallet'];
+const cents = value => Math.round(value * 100) / 100;
+
+// The same numbers every time, so everyone gets the same demo
+let state = 7;
+function random(max) {
+  state = (state * 48271) % 2147483647;
+  return state % max;
+}
+
+function timestamp(daysAgo) {
+  const date = new Date(Date.now() - daysAgo * 86400000);
+  date.setHours(9 + random(11), random(60), 0);
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function makeSales() {
+  const inStore = STOCK.filter(item => item[4] === 'Store');
+  const sales = [];
+  for (let day = DAYS; day > 0; day -= 1) {
+    const weekend = [5, 6].includes(new Date(Date.now() - day * 86400000).getDay());
+    const count = random(3) + (weekend ? 3 : 1) + (day < 30 ? 1 : 0);
+    for (let i = 0; i < count; i += 1) {
+      const [sku, category, name, , , price] = inStore[random(inStore.length)];
+      const quantity = price < 60 ? 1 + random(3) : 1;
+      const customer = random(5) < 2 ? 1 + random(CUSTOMERS.length) : null;
+      const amount = cents(price * quantity);
+      const points = customer && random(4) === 0 ? 50 : 0;
+      const discount = points / 10;
+      sales.push(['Administrator', sku, category, name, quantity, amount, PAYMENT_METHODS[random(5)], customer, points || null, discount, cents(amount - discount), timestamp(day)]);
     }
-
-    // Insert inventory
-    console.log('Adding inventory items...');
-    for (const item of sampleInventory) {
-      await db.runSql(database, 
-        'INSERT INTO Inventory (SKU, Category, ItemName, Count, Location, Price, SupplierName) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [item.SKU, item.Category, item.ItemName, item.Count, item.Location, item.Price, item.SupplierName]
-      );
-    }
-    console.log(`✓ Added ${sampleInventory.length} inventory items`);
-
-    // Insert customers
-    console.log('Adding loyalty customers...');
-    for (const customer of sampleCustomers) {
-      await db.runSql(database, 
-        'INSERT INTO LoyaltyCustomers (Name, Phone, Email, LoyaltyPoints) VALUES (?, ?, ?, ?)',
-        [customer.Name, customer.Phone, customer.Email, customer.LoyaltyPoints]
-      );
-    }
-    console.log(`✓ Added ${sampleCustomers.length} loyalty customers`);
-
-    // Add some sample sales
-    console.log('Adding sample sales...');
-    const salesData = [
-      { SalesRepName: 'Admin', SKU: 'SUIT-001', Category: 'Suits', ItemName: 'Classic Navy Suit', Price: 299.99, Discount: 0, FinalPrice: 299.99 },
-      { SalesRepName: 'Admin', SKU: 'SHIRT-001', Category: 'Shirts', ItemName: 'White Dress Shirt', Price: 49.99, Discount: 0, FinalPrice: 49.99 },
-      { SalesRepName: 'Admin', SKU: 'TIE-001', Category: 'Accessories', ItemName: 'Silk Tie - Navy', Price: 29.99, Discount: 0, FinalPrice: 29.99 },
-      { SalesRepName: 'Admin', SKU: 'SHOE-001', Category: 'Shoes', ItemName: 'Black Oxford Shoes', Price: 129.99, Discount: 0, FinalPrice: 129.99 },
-      { SalesRepName: 'Admin', SKU: 'BLAZER-001', Category: 'Blazers', ItemName: 'Navy Blazer', Price: 199.99, Discount: 10, FinalPrice: 189.99 },
-    ];
-
-    for (const sale of salesData) {
-      await db.runSql(database,
-        'INSERT INTO Sales (SalesRepName, SKU, Category, ItemName, Price, Discount, FinalPrice) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [sale.SalesRepName, sale.SKU, sale.Category, sale.ItemName, sale.Price, sale.Discount, sale.FinalPrice]
-      );
-    }
-    console.log(`✓ Added ${salesData.length} sample sales`);
-
-    // Update finances
-    const totalRevenue = salesData.reduce((sum, sale) => sum + sale.FinalPrice, 0);
-    await db.runSql(database, 
-      'UPDATE Finances SET Revenue = ? WHERE Id = 1',
-      [totalRevenue]
-    );
-    console.log(`✓ Updated finances (Revenue: $${totalRevenue.toFixed(2)})`);
-
-    console.log('\n✅ Database seeded successfully!');
-    console.log('\n📊 Summary:');
-    console.log(`   - ${sampleInventory.length} inventory items`);
-    console.log(`   - ${sampleCustomers.length} loyalty customers`);
-    console.log(`   - ${salesData.length} sales records`);
-    console.log(`   - Revenue: $${totalRevenue.toFixed(2)}`);
-    
-  } catch (error) {
-    console.error('❌ Error seeding database:', error);
-  } finally {
-    database.close();
   }
+  return sales.sort((a, b) => a[11].localeCompare(b[11]));
 }
 
-// Run if executed directly
-if (require.main === module) {
-  seedDatabase().catch(console.error);
+// What the stock cost, with every third purchase only half paid
+function makePurchases() {
+  return STOCK.map(([sku, category, name, units, location, price, supplier], i) => {
+    const cost = Math.round(units * price * 0.35);
+    return [sku, category, name, units, location, supplier, cost, i % 3 ? cost : Math.round(cost / 2), timestamp(DAYS - i * 2)];
+  });
 }
 
-module.exports = seedDatabase;
+async function insert(tx, table, columns, rows) {
+  const sql = `INSERT INTO ${table} (${columns}) VALUES (${columns.split(',').map(() => '?').join(', ')})`;
+  for (const row of rows) await tx.run(sql, row);
+  console.log(`${table}: ${rows.length} rows`);
+}
+
+async function seed() {
+  await db.init();
+  const { used } = await db.get('SELECT (SELECT COUNT(*) FROM Inventory) + (SELECT COUNT(*) FROM Sales) + (SELECT COUNT(*) FROM PurchaseStock) AS used');
+  if (used) {
+    console.log('The database already has data, so nothing was added.');
+    return;
+  }
+  await db.transaction(async tx => {
+    await insert(tx, 'Inventory', 'SKU, Category, ItemName, Count, Location, Price, SupplierName', STOCK);
+    await insert(tx, 'LoyaltyCustomers', 'Name, Phone, Email, LoyaltyPoints', CUSTOMERS);
+    await insert(tx, 'Sales', 'SalesRepName, SKU, Category, ItemName, Quantity, Price, PaymentMethod, CustomerId, PointsApplied, Discount, FinalPrice, Timestamp', makeSales());
+    await insert(tx, 'PurchaseStock', 'SKU, Category, ItemName, Count, Location, SupplierName, Cost, AmountPaid, Timestamp', makePurchases());
+    await tx.run(`UPDATE Finances SET
+      Revenue = (SELECT ROUND(SUM(FinalPrice), 2) FROM Sales),
+      Cost = (SELECT SUM(Cost) FROM PurchaseStock),
+      PaymentPending = (SELECT SUM(Pending) FROM PurchaseStock)`);
+  });
+}
+
+seed().catch(e => {
+  console.error('Seeding failed:', e.message);
+  process.exitCode = 1;
+});

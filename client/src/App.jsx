@@ -1,12 +1,9 @@
-// Placeholder App.jsx
-import React, { useEffect } from 'react'
+import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Login from './Login'
 import Sales from './Sales'
 import Admin from './Admin'
 import { useAuth } from './auth'
-
-const API_URL = import.meta.env.VITE_API_URL || ''
 
 function PrivateRoute({ children, requireAdmin = false }){
   const { user } = useAuth()
@@ -16,28 +13,6 @@ function PrivateRoute({ children, requireAdmin = false }){
 }
 
 export default function App(){
-  const { token } = useAuth()
-
-  // Fetch and set dynamic company name as page title
-  useEffect(() => {
-    const fetchCompanyName = async () => {
-      if (token) {
-        try {
-          const res = await fetch(`${API_URL}/api/settings`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          })
-          const data = await res.json()
-          if (data.success && data.companyName) {
-            document.title = data.companyName
-          }
-        } catch (err) {
-          console.error('Failed to fetch company name:', err)
-        }
-      }
-    }
-    fetchCompanyName()
-  }, [token])
-
   return (
     <main>
       <Routes>

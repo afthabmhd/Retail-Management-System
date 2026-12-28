@@ -37,8 +37,7 @@ Desktop.ini
 *.temp
 .cache/
 
-# Package managers
-package-lock.json
+# Package managers (npm's package-lock.json is committed: the deploy scripts need it)
 yarn.lock
 pnpm-lock.yaml
 

@@ -1,5 +1,5 @@
 {
-  "name": "retail-system-client",
+  "name": "sales-dash-client",
   "version": "0.0.1",
   "private": true,
   "scripts": {
@@ -15,9 +15,6 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.0.0",
-    "vite": "^5.0.0",
-    "autoprefixer": "^10.4.0",
-    "postcss": "^8.4.0",
-    "@types/react": "^18.0.0"
+    "vite": "^5.0.0"
   }
 }

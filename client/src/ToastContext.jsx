@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
 
 const ToastContext = createContext(null)
 
@@ -8,38 +8,22 @@ export function ToastProvider({ children }){
   const push = useCallback((type, text) => {
     const id = Date.now() + Math.random()
     setToasts(t => [...t, { id, type, text }])
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4000)
+    // errors stay longer; the last moment is the fade out
+    const time = type === 'error' ? 6000 : 3500
+    setTimeout(() => setToasts(t => t.map(x => x.id === id ? { ...x, leaving: true } : x)), time)
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), time + 180)
   }, [])
 
-  const showSuccess = useCallback((text) => push('success', text), [push])
-  const showError = useCallback((text) => push('error', text), [push])
+  // stays the same object, so a toast doesn't redraw the page behind it
+  const value = useMemo(() => ({ showSuccess: text => push('success', text), showError: text => push('error', text) }), [push])
 
   return (
-    <ToastContext.Provider value={{ showSuccess, showError }}>
+    <ToastContext.Provider value={value}>
       {children}
-      <div style={{position:'fixed', right:24, top:24, zIndex:2000}}>
+      <div className="toasts" role="status" aria-live="polite">
         {toasts.map(t => (
-          <div 
-            key={t.id} 
-            style={{
-              marginBottom:12, 
-              padding:'14px 20px', 
-              borderRadius:10, 
-              color:'#fff', 
-              background: t.type === 'success' 
-                ? '#10b981' 
-                : '#ef4444', 
-              boxShadow:'0 10px 15px -3px rgba(0,0,0,0.1),0 4px 6px -4px rgba(0,0,0,0.1)',
-              fontWeight:600,
-              fontSize:14,
-              animation:'slideIn 0.3s ease',
-              display:'flex',
-              alignItems:'center',
-              gap:10,
-              minWidth:280
-            }}
-          >
-            <i className={t.type === 'success' ? 'bx bx-check-circle' : 'bx bx-error-circle'} style={{fontSize:20}}></i>
+          <div key={t.id} className={`toast ${t.type === 'error' ? 'toast-error' : ''} ${t.leaving ? 'toast-leaving' : ''}`}>
+            <i className={t.type === 'success' ? 'bx bx-check-circle' : 'bx bx-error-circle'} aria-hidden="true"></i>
             {t.text}
           </div>
         ))}

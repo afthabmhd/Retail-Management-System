@@ -7,13 +7,13 @@
 #
 # Usage (on the server):
 #   export DUCKDNS_TOKEN="<your-token>"
-#   export DUCKDNS_DOMAIN="newelegance"
+#   export DUCKDNS_DOMAIN="your-subdomain"
 #   /path/to/duckdns-update.example.sh
 #
 set -eu
 
 TOKEN="${DUCKDNS_TOKEN:-}"
-DOMAIN="${DUCKDNS_DOMAIN:-newelegance}"
+DOMAIN="${DUCKDNS_DOMAIN:?Set DUCKDNS_DOMAIN to your DuckDNS subdomain}"
 
 if [ -z "$TOKEN" ]; then
   echo "ERROR: DUCKDNS_TOKEN is not set. Do not store the token in the repo — set it as an environment var on the server."
