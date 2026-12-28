@@ -1,47 +1,41 @@
 <div align="center">
 
-<img src="client/public/favicon.svg" width="72" alt="">
+<img src="client/public/favicon.svg" width="80" alt="">
 
-# Sales Dash
+<h1>Sales Dash</h1>
 
-A point of sale and back office for small shops: sell, track stock, reward regulars and see how the store is doing.
+<p>A point of sale and back office for small shops.<br>Sell, track stock, reward regulars and see how the store is doing.</p>
 
-![React](https://img.shields.io/badge/React_18-00473e?logo=react&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite_5-00473e?logo=vite&logoColor=white)
-![Express](https://img.shields.io/badge/Express_4-00473e?logo=express&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-00473e?logo=sqlite&logoColor=white)
+<p><a href="#getting-started"><b>Get started</b></a> &nbsp;·&nbsp; <a href="#what-it-does">What it does</a> &nbsp;·&nbsp; <a href="#more-detail">More detail</a></p>
 
-![Sales dashboard with revenue, sales, loyalty and best sellers](docs/screenshots/sales.webp)
+<img src="docs/carousel.svg" width="100%" alt="Slideshow of the sales dashboard, point of sale, checkout, inventory, finances and dark theme">
+
+<sub>Full size: <a href="docs/screenshots/sales.webp">Sales</a> · <a href="docs/screenshots/all-sales.webp">All sales</a> · <a href="docs/screenshots/pos.webp">Point of sale</a> · <a href="docs/screenshots/checkout.webp">Checkout</a> · <a href="docs/screenshots/inventory.webp">Inventory</a> · <a href="docs/screenshots/finances.webp">Finances</a> · <a href="docs/screenshots/sales-dark.webp">Dark theme</a> · <a href="docs/screenshots/login.webp">Sign in</a></sub>
 
 </div>
 
-## Screenshots
+<br>
 
-| Point of sale | Checkout with loyalty points |
-|---|---|
-| ![Product grid and cart](docs/screenshots/pos.webp) | ![Checkout dialog](docs/screenshots/checkout.webp) |
+## What it does
 
-| Inventory | Finances |
-|---|---|
-| ![Stock by location](docs/screenshots/inventory.webp) | ![Cash flow, suppliers and revenue](docs/screenshots/finances.webp) |
+<table>
+<tr>
+<td width="33%" valign="top"><h3>Point of sale</h3>Search, fill the cart and take cash, card, UPI or mobile wallet. The server checks every price, discount and stock count.</td>
+<td width="33%" valign="top"><h3>Sales</h3>Revenue, categories and best sellers, compared with the period before. Search, sort, group and open any sale.</td>
+<td width="33%" valign="top"><h3>Inventory</h3>Separate counts for the store and the warehouse, moves between them, and a warning below 10 units.</td>
+</tr>
+<tr>
+<td valign="top"><h3>Finances</h3>Cash flow, stock costs, what you owe each supplier, and payments against each purchase.</td>
+<td valign="top"><h3>Loyalty</h3>Customers earn 1 point per SAR 1 spent. 10 points take SAR 1 off at checkout.</td>
+<td valign="top"><h3>Users and activity</h3>Sales staff only see the point of sale. Admins see everything, including a log of sign-ins, sales and changes.</td>
+</tr>
+</table>
 
-| Every sale | Dark theme |
-|---|---|
-| ![Searchable list of sales](docs/screenshots/all-sales.webp) | ![The sales dashboard in the dark theme](docs/screenshots/sales-dark.webp) |
+<br>
 
-| Sign in | On a phone |
-|---|---|
-| ![Sign-in page](docs/screenshots/login.webp) | <img src="docs/screenshots/sales-mobile.webp" width="190" alt="Dashboard on a phone"> <img src="docs/screenshots/pos-mobile.webp" width="190" alt="Point of sale on a phone"> |
+<img src="docs/phone.svg" width="100%" alt="The sales dashboard and point of sale on two phones">
 
-## Features
-
-- **Point of sale.** Search or filter products, build a cart, take cash, card, UPI or mobile wallet. Prices, discounts and stock are checked on the server.
-- **Sales.** Revenue, categories and best sellers for 7 days, 30 days or all time, compared with the period before. Every sale can be searched, sorted, grouped and opened.
-- **Inventory.** Stock is counted separately for the store and the warehouse, with moves between them and a warning below 10 units.
-- **Finances.** Cash flow, stock costs, what is owed to each supplier, and payments against each purchase.
-- **Loyalty.** Customers earn 1 point per SAR 1 spent. 10 points are worth SAR 1 at checkout.
-- **Users and activity.** Admins see everything; Sales users only get the point of sale. Sign-ins, sales and changes are logged.
-- **Design.** Light and dark themes, phone and desktop layouts, and motion that respects the reduced-motion setting.
+<br>
 
 ## Getting started
 
@@ -78,7 +72,11 @@ npm --prefix client run dev
 
 Open http://localhost:5173 and sign in as `admin` with `Admin@123`. **Change that password straight away**: click your initials in the top right corner.
 
-## Configuration
+## More detail
+
+<details>
+<summary><b>Settings</b></summary>
+<br>
 
 Set these in `.env`:
 
@@ -92,7 +90,11 @@ Set these in `.env`:
 
 To rename the app, change `APP_NAME` in [`client/src/config.js`](client/src/config.js).
 
-## Production
+</details>
+
+<details>
+<summary><b>Running it for real</b></summary>
+<br>
 
 ```bash
 npm run build
@@ -101,7 +103,11 @@ npm start
 
 The server also serves the built client, so there is only one process to run. Scripts for Ubuntu on AWS are in [`deployment/`](deployment/README.md), and [`DEPLOYMENT_CHECKLIST.md`](DEPLOYMENT_CHECKLIST.md) lists what to check before going live.
 
-## How it's organised
+</details>
+
+<details>
+<summary><b>How the code is organised</b></summary>
+<br>
 
 ```
 server/
@@ -121,7 +127,11 @@ client/src/
 
 Data is kept in one SQLite file, `server/database.db`, which is created on first start. Older databases are upgraded automatically; if stock has to be converted, a copy of the file is saved first.
 
-## Security
+</details>
+
+<details>
+<summary><b>Security and lost passwords</b></summary>
+<br>
 
 - Passwords are hashed with bcrypt, and sessions last 24 hours.
 - Five wrong passwords lock that username and address for 15 minutes.
@@ -133,3 +143,9 @@ Locked out? Set a new password for `admin`:
 ```bash
 node server/set-admin-pass.js "a-new-password"
 ```
+
+</details>
+
+<br>
+
+<div align="center"><sub>Built with React, Vite, Express and SQLite</sub></div>
